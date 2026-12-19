@@ -8,7 +8,7 @@ const app = new App({
   signingSecret: process.env.SLACK_SIGNING_SECRET!,
 });
 
-// 1. SECRET CODEWORD
+// 1. SECRET CODEWORD: 
 app.message(/\bpineapple\b/i, async ({ message, say }) => {
   if (message.subtype === "bot_message" || !("user" in message) || !message.user) {
     return;
@@ -16,24 +16,59 @@ app.message(/\bpineapple\b/i, async ({ message, say }) => {
 
   await say({
     thread_ts: message.ts,
-    text: `Psst <@${message.user}>—you found the secret codeword! 🍍`,
+    text: `Psst <@${message.user}>—has found the secret codeword! 🍍`,
   });
 });
 
 (async () => {
-  app.event("member_joined_channel", async ({ event, say, client }) => {
+  app.event("member_joined_channel", async ({ event, say }) => {
     if (event.channel === process.env.Channel_ID) {
-      const posted = await say("Hi");
-
-      // 2. AUTO REACTION
-      if (posted?.ts && posted?.channel) {
-        await client.reactions.add({
-          channel: posted.channel,
-          timestamp: posted.ts,
-          name: "wave",
-        });
-      }
+      await say("Hi");
     }
+  });
+
+  // 2. ROCK PAPER SCISSORS SLASH COMMAND: 
+  app.command("/rps", async ({ command, ack, say }) => {
+    await ack();
+
+    const choices = ["rock", "paper", "scissors"] as const;
+    type Choice = (typeof choices)[number];
+
+    const userChoice = command.text.trim().toLowerCase() as Choice;
+
+    if (!choices.includes(userChoice)) {
+      await say({
+        channel: command.channel_id,
+        text: `Pick **rock**, **paper**, or **scissors**! Example: \`/rps rock\``,
+      });
+      return;
+    }
+
+    const botChoice = choices[Math.floor(Math.random() * choices.length)];
+
+    const beats: Record<Choice, Choice> = {
+      rock: "scissors",
+      paper: "rock",
+      scissors: "paper",
+    };
+
+    const emoji: Record<Choice, string> = {
+      rock: "🪨",
+      paper: "📄",
+      scissors: "✂️",
+    };
+
+    let outcome = "It's a tie!";
+    if (beats[userChoice] === botChoice) {
+      outcome = `<@${command.user_id}> wins! 🎉`;
+    } else if (beats[botChoice] === userChoice) {
+      outcome = "I win! 😎";
+    }
+
+    await say({
+      channel: command.channel_id,
+      text: `<@${command.user_id}> picked ${emoji[userChoice]} **${userChoice}** vs my ${emoji[botChoice]} **${botChoice}** — ${outcome}`,
+    });
   });
 
   await app.start(process.env.PORT || 3000);
